@@ -1,0 +1,57 @@
+version: '3.8'
+
+services:
+  redis:
+    image: redis:7-alpine
+    container_name: caching-redis
+    ports:
+      - "6380:6379"
+    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy allkeys-lru
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - cache-network
+
+  redis-commander:
+    image: rediscommander/redis-commander:latest
+    container_name: redis-commander
+    environment:
+      - REDIS_HOSTS=local:redis:6380
+    ports:
+      - "8081:8081"
+    depends_on:
+      - redis
+    networks:
+      - cache-network
+
+  postgres:
+    image: postgres:16-alpine
+    container_name: caching-postgres
+    environment:
+      POSTGRES_USER: cache_user
+      POSTGRES_PASSWORD: cache_pass
+      POSTGRES_DB: cache_demo
+    ports:
+      - "5434:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U cache_user"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    networks:
+      - cache-network
+
+volumes:
+  redis-data:
+  postgres-data:
+
+networks:
+  cache-network:
+    driver: bridge
